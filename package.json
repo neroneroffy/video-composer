@@ -1,0 +1,22 @@
+{
+  "name": "video-composer",
+  "version": "1.0.0",
+  "description": "Markdown to narration video generator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter server dev\" \"pnpm --filter web dev\"",
+    "dev:server": "pnpm --filter server dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "start": "pnpm --filter server start",
+    "init-db": "pnpm --filter server init-db",
+    "clean": "rm -rf node_modules server/node_modules web/node_modules"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

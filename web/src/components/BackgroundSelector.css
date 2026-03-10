@@ -1,0 +1,59 @@
+.background-selector {
+  padding: 12px;
+}
+
+.bg-section {
+  margin-bottom: 16px;
+}
+
+.bg-section label {
+  display: block;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 8px;
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.image-item {
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.image-item:hover {
+  border-color: #1890ff;
+}
+
+.image-item.selected {
+  border-color: #1890ff;
+  box-shadow: 0 0 4px rgba(24, 144, 255, 0.5);
+}
+
+.image-item .delete-btn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: rgba(255, 255, 255, 0.8);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.image-item:hover .delete-btn {
+  opacity: 1;
+}
+
+.no-images {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #999;
+  padding: 20px;
+}
