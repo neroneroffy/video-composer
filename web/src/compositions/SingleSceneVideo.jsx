@@ -35,6 +35,7 @@ export function SingleSceneVideo({
         wordTimings={wordTimings}
         viewportHeight={height}
         totalDuration={totalDuration}
+        content={content}
       >
         <MarkdownRenderer
           content={content}
