@@ -3,6 +3,30 @@ import { Player } from '@remotion/player';
 import { VideoComposer } from '@/compositions/VideoComposer';
 import { Empty, Spin } from 'antd';
 
+// 服务器 URL
+const SERVER_URL = 'http://localhost:3001';
+
+// 将本地文件路径转换为 HTTP URL
+function convertToHttpUrl(localPath) {
+  if (!localPath) return null;
+
+  // 查找 /temp/ 目录位置
+  const tempIndex = localPath.indexOf('/temp/');
+  if (tempIndex !== -1) {
+    const relativePath = localPath.substring(tempIndex + 6);
+    return `${SERVER_URL}/temp/${relativePath}`;
+  }
+
+  // 查找 /uploads/ 目录位置
+  const uploadsIndex = localPath.indexOf('/uploads/');
+  if (uploadsIndex !== -1) {
+    const relativePath = localPath.substring(uploadsIndex + 9);
+    return `${SERVER_URL}/uploads/${relativePath}`;
+  }
+
+  return localPath;
+}
+
 export function VideoPreview({
   scenes,
   config,
@@ -42,6 +66,9 @@ export function VideoPreview({
     return sum + (s.audioDuration || s.duration || 5);
   }, 0);
 
+  // 转换音频路径为 HTTP URL
+  const httpAudioPath = convertToHttpUrl(audioPath);
+
   return (
     <div style={{
       width: '100%',
@@ -80,7 +107,7 @@ export function VideoPreview({
           inputProps={{
             renderMode: config?.renderMode || 'single',
             scenes,
-            audioPath,
+            audioPath: httpAudioPath,
             wordTimings,
             totalDuration: duration,
             config

@@ -9,6 +9,21 @@ const router = express.Router();
 const ttsService = new TTSService();
 const videoRenderer = new VideoRenderer();
 
+// 将数据库字段转换为前端期望的 camelCase 格式
+function formatScene(scene) {
+  return {
+    id: scene.id,
+    project_id: scene.project_id,
+    scene_order: scene.scene_order,
+    type: scene.type,
+    content: typeof scene.content === 'string' ? JSON.parse(scene.content) : scene.content,
+    plainText: scene.plain_text,
+    audioPath: scene.audio_path,
+    audioDuration: scene.audio_duration,
+    wordTimings: scene.word_timings ? JSON.parse(scene.word_timings) : []
+  };
+}
+
 // Get all projects
 router.get('/', (req, res) => {
   try {
@@ -29,11 +44,7 @@ router.get('/:id', (req, res) => {
 
     // Get associated scenes
     const scenes = scenesRepo.findByProjectId(req.params.id);
-    project.scenes = scenes.map(scene => ({
-      ...scene,
-      content: JSON.parse(scene.content),
-      word_timings: scene.word_timings ? JSON.parse(scene.word_timings) : null
-    }));
+    project.scenes = scenes.map(formatScene);
 
     project.config = parseConfig(project.config);
 
@@ -170,11 +181,7 @@ router.post('/:id/generate-tts', async (req, res) => {
     res.json({
       success: true,
       task_id: task.id,
-      scenes: updatedScenes.map(s => ({
-        ...s,
-        content: JSON.parse(s.content),
-        word_timings: s.word_timings ? JSON.parse(s.word_timings) : null
-      }))
+      scenes: updatedScenes.map(formatScene)
     });
   } catch (error) {
     res.status(500).json({ error: error.message });

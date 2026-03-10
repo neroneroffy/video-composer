@@ -65,7 +65,11 @@ export function Editor() {
       const data = await projectApi.getById(projectId);
       setProject(data);
       setMarkdown(data.markdown_content);
-      setConfig(data.config || {});
+      // 确保 config 是对象，如果是字符串则解析
+      const configData = typeof data.config === 'string'
+        ? JSON.parse(data.config)
+        : (data.config || {});
+      setConfig(configData);
       setRenderMode(data.render_mode);
       setScenes(data.scenes || []);
       setProjectTitle(data.title);
@@ -217,6 +221,9 @@ export function Editor() {
             <VideoPreview
               scenes={scenes}
               config={config}
+              audioPath={scenes[0]?.audioPath}
+              wordTimings={scenes[0]?.wordTimings}
+              totalDuration={scenes.reduce((sum, s) => sum + (s.audioDuration || s.duration || 0), 0)}
               loading={loading}
             />
           </Card>

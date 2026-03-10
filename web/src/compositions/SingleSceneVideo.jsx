@@ -34,6 +34,7 @@ export function SingleSceneVideo({
       <AutoScrollContainer
         wordTimings={wordTimings}
         viewportHeight={height}
+        totalDuration={totalDuration}
       >
         <MarkdownRenderer
           content={content}

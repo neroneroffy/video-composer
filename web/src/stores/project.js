@@ -44,9 +44,13 @@ export const useProjectStore = create((set, get) => ({
 
   setMarkdown: (markdown) => set({ markdown, isDirty: true }),
 
-  setConfig: (config) => set((state) => ({
-    config: { ...state.config, ...config }
-  })),
+  setConfig: (config) => set((state) => {
+    // 如果 config 是字符串，先解析为对象
+    const configObj = typeof config === 'string' ? JSON.parse(config) : config;
+    return {
+      config: { ...state.config, ...configObj }
+    };
+  }),
 
   setBackgroundConfig: (background) => set((state) => ({
     config: {

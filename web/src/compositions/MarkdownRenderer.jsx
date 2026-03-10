@@ -1,18 +1,61 @@
 import React, { useMemo } from 'react';
 import { TypewriterText } from './TypewriterText';
 
-// Calculate character count for a block
-function getBlockCharCount(block) {
-  if (block.type === 'ul' || block.type === 'ol') {
-    return block.items?.reduce((sum, item) => sum + (item.text?.length || 0), 0) || 0;
-  }
-  return block.text?.length || 0;
+// Remove newlines and punctuation (since wordTimings don't have them)
+function normalizeTextForTiming(text) {
+  if (!text) return '';
+  // 排除换行符和标点符号（中英文标点）
+  return text.replace(/[\n\s，。！？、；：""''（）【】《》,.!?;:'"()\[\]<>]/g, '');
 }
 
-// Extract word timings for a specific character range
-function extractTimingsForRange(wordTimings, startIndex, length) {
-  if (!wordTimings || wordTimings.length === 0) return [];
-  return wordTimings.slice(startIndex, startIndex + length);
+// Calculate character count for a block (excluding newlines and punctuation)
+function getBlockCharCount(block) {
+  if (block.type === 'ul' || block.type === 'ol') {
+    return block.items?.reduce((sum, item) => {
+      return sum + normalizeTextForTiming(item.text).length;
+    }, 0) || 0;
+  }
+  return normalizeTextForTiming(block.text).length;
+}
+
+// Calculate character count for segments (excluding newlines and punctuation)
+function getSegmentsCharCount(segments) {
+  if (!segments) return 0;
+  return segments.reduce((sum, seg) => {
+    return sum + normalizeTextForTiming(seg.text).length;
+  }, 0);
+}
+
+/**
+ * Convert word-level timings to character-level timings
+ * Each word's time is distributed evenly among its characters
+ */
+function expandWordTimingsToCharTimings(wordTimings) {
+  if (!wordTimings || wordTimings.length === 0) {
+    return [];
+  }
+
+  const charTimings = [];
+
+  for (const wordTiming of wordTimings) {
+    const wordText = wordTiming.char || '';
+    const chars = wordText.split('');
+
+    if (chars.length === 0) continue;
+
+    const wordDuration = wordTiming.endTime - wordTiming.startTime;
+    const charDuration = chars.length > 0 ? wordDuration / chars.length : 0;
+
+    for (let i = 0; i < chars.length; i++) {
+      charTimings.push({
+        char: chars[i],
+        startTime: wordTiming.startTime + i * charDuration,
+        endTime: wordTiming.startTime + (i + 1) * charDuration
+      });
+    }
+  }
+
+  return charTimings;
 }
 
 export function MarkdownRenderer({
@@ -26,24 +69,13 @@ export function MarkdownRenderer({
     lineHeight: 1.8
   };
 
-  // Calculate start offset for each block
-  const blockOffsets = useMemo(() => {
-    if (!wordTimings || wordTimings.length === 0) {
-      // Fallback: calculate based on character count
-      const offsets = [];
-      let currentOffset = 0;
-      const charDelay = 0.08; // seconds per character
+  // 在顶层展开 wordTimings 为 charTimings（每个字符一个时间）
+  const charTimings = useMemo(() => {
+    return expandWordTimingsToCharTimings(wordTimings);
+  }, [wordTimings]);
 
-      content?.forEach((block) => {
-        offsets.push(currentOffset);
-        const charCount = getBlockCharCount(block);
-        currentOffset += charCount * charDelay + 0.5; // Add 0.5s pause between blocks
-      });
-
-      return offsets;
-    }
-
-    // Use word timings to calculate offsets
+  // Calculate character offset for each block
+  const blockCharOffsets = useMemo(() => {
     const offsets = [];
     let charIndex = 0;
 
@@ -53,17 +85,36 @@ export function MarkdownRenderer({
     });
 
     return offsets;
-  }, [content, wordTimings]);
+  }, [content]);
+
+  // Calculate fallback time offsets (when no wordTimings)
+  const blockTimeOffsets = useMemo(() => {
+    if (charTimings.length > 0) {
+      return []; // Not needed when we have timings
+    }
+
+    const offsets = [];
+    let currentTime = 0;
+    const charDelay = 0.08;
+
+    content?.forEach((block) => {
+      offsets.push(currentTime);
+      const charCount = getBlockCharCount(block);
+      currentTime += charCount * charDelay + 0.3;
+    });
+
+    return offsets;
+  }, [content, charTimings]);
 
   const renderBlock = (block, index) => {
-    const startCharIndex = blockOffsets[index] || 0;
+    const startCharIndex = blockCharOffsets[index] || 0;
     const charCount = getBlockCharCount(block);
-    const blockTimings = extractTimingsForRange(wordTimings, startCharIndex, charCount);
 
-    // Calculate start offset for fallback mode
-    const startOffset = typeof blockOffsets[index] === 'number' && !wordTimings?.length
-      ? blockOffsets[index]
-      : 0;
+    // 从全局 charTimings 中切片出这个 block 的时间
+    const blockTimings = charTimings.slice(startCharIndex, startCharIndex + charCount);
+
+    // Fallback start time
+    const fallbackStartOffset = blockTimeOffsets[index] || 0;
 
     switch (block.type) {
       case 'h1':
@@ -82,8 +133,8 @@ export function MarkdownRenderer({
             <TypewriterText
               text={block.text}
               segments={block.segments}
-              wordTimings={blockTimings}
-              startOffset={startOffset}
+              charTimings={blockTimings}
+              startOffset={fallbackStartOffset}
             />
           </h1>
         );
@@ -103,8 +154,8 @@ export function MarkdownRenderer({
             <TypewriterText
               text={block.text}
               segments={block.segments}
-              wordTimings={blockTimings}
-              startOffset={startOffset}
+              charTimings={blockTimings}
+              startOffset={fallbackStartOffset}
             />
           </h2>
         );
@@ -124,8 +175,8 @@ export function MarkdownRenderer({
             <TypewriterText
               text={block.text}
               segments={block.segments}
-              wordTimings={blockTimings}
-              startOffset={startOffset}
+              charTimings={blockTimings}
+              startOffset={fallbackStartOffset}
             />
           </h3>
         );
@@ -144,8 +195,8 @@ export function MarkdownRenderer({
             <TypewriterText
               text={block.text}
               segments={block.segments}
-              wordTimings={blockTimings}
-              startOffset={startOffset}
+              charTimings={blockTimings}
+              startOffset={fallbackStartOffset}
             />
           </p>
         );
@@ -163,16 +214,23 @@ export function MarkdownRenderer({
             }}
           >
             {block.items?.map((item, i) => {
-              const itemOffset = block.items.slice(0, i).reduce((sum, it) => sum + (it.text?.length || 0), 0);
-              const itemTimings = extractTimingsForRange(blockTimings, itemOffset, item.text?.length || 0);
+              // 计算这个 item 在 block 内的字符偏移
+              const itemCharOffset = block.items.slice(0, i).reduce(
+                (sum, it) => sum + (it.text?.length || 0), 0
+              );
+              // 从 blockTimings 中切片出这个 item 的时间
+              const itemTimings = blockTimings.slice(
+                itemCharOffset,
+                itemCharOffset + (item.text?.length || 0)
+              );
 
               return (
                 <li key={i} style={{ marginBottom: 12 }}>
                   <TypewriterText
                     text={item.text}
                     segments={item.segments}
-                    wordTimings={itemTimings}
-                    startOffset={startOffset + itemOffset * 0.08}
+                    charTimings={itemTimings}
+                    startOffset={fallbackStartOffset + itemCharOffset * 0.08}
                   />
                 </li>
               );
@@ -193,16 +251,21 @@ export function MarkdownRenderer({
             }}
           >
             {block.items?.map((item, i) => {
-              const itemOffset = block.items.slice(0, i).reduce((sum, it) => sum + (it.text?.length || 0), 0);
-              const itemTimings = extractTimingsForRange(blockTimings, itemOffset, item.text?.length || 0);
+              const itemCharOffset = block.items.slice(0, i).reduce(
+                (sum, it) => sum + (it.text?.length || 0), 0
+              );
+              const itemTimings = blockTimings.slice(
+                itemCharOffset,
+                itemCharOffset + (item.text?.length || 0)
+              );
 
               return (
                 <li key={i} style={{ marginBottom: 12 }}>
                   <TypewriterText
                     text={item.text}
                     segments={item.segments}
-                    wordTimings={itemTimings}
-                    startOffset={startOffset + itemOffset * 0.08}
+                    charTimings={itemTimings}
+                    startOffset={fallbackStartOffset + itemCharOffset * 0.08}
                   />
                 </li>
               );
@@ -227,8 +290,8 @@ export function MarkdownRenderer({
           >
             <TypewriterText
               text={block.text}
-              wordTimings={blockTimings}
-              startOffset={startOffset}
+              charTimings={blockTimings}
+              startOffset={fallbackStartOffset}
             />
           </pre>
         );
@@ -246,8 +309,8 @@ export function MarkdownRenderer({
             >
               <TypewriterText
                 text={block.text}
-                wordTimings={blockTimings}
-                startOffset={startOffset}
+                charTimings={blockTimings}
+                startOffset={fallbackStartOffset}
               />
             </p>
           );
