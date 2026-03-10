@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { TypewriterText } from './TypewriterText';
 
 // Remove newlines and punctuation (since wordTimings don't have them)
@@ -63,6 +64,10 @@ export function MarkdownRenderer({
   wordTimings,
   config
 }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const currentTime = frame / fps;
+
   const baseStyle = {
     color: config?.textColor || '#ffffff',
     fontFamily: config?.fontFamily || 'Noto Sans SC, sans-serif',
@@ -214,18 +219,35 @@ export function MarkdownRenderer({
             }}
           >
             {block.items?.map((item, i) => {
-              // 计算这个 item 在 block 内的字符偏移
-              const itemCharOffset = block.items.slice(0, i).reduce(
-                (sum, it) => sum + (it.text?.length || 0), 0
-              );
+              // 计算这个 item 在 block 内的字符偏移（排除标点）
+              let itemCharOffset = 0;
+              for (let j = 0; j < i; j++) {
+                itemCharOffset += normalizeTextForTiming(block.items[j].text).length;
+              }
+              const itemTextLength = normalizeTextForTiming(item.text).length;
+
               // 从 blockTimings 中切片出这个 item 的时间
               const itemTimings = blockTimings.slice(
                 itemCharOffset,
-                itemCharOffset + (item.text?.length || 0)
+                itemCharOffset + itemTextLength
               );
 
+              // 获取第一个字符的显示时间，用于控制 li（包括圆点）的显示
+              const firstCharTiming = itemTimings[0];
+              const firstCharStartTime = firstCharTiming
+                ? firstCharTiming.startTime
+                : (fallbackStartOffset + itemCharOffset * 0.08);
+              const isItemVisible = currentTime >= firstCharStartTime;
+
               return (
-                <li key={i} style={{ marginBottom: 12 }}>
+                <li
+                  key={i}
+                  style={{
+                    marginBottom: 12,
+                    opacity: isItemVisible ? 1 : 0,
+                    transition: 'opacity 0.05s'
+                  }}
+                >
                   <TypewriterText
                     text={item.text}
                     segments={item.segments}
@@ -251,16 +273,35 @@ export function MarkdownRenderer({
             }}
           >
             {block.items?.map((item, i) => {
-              const itemCharOffset = block.items.slice(0, i).reduce(
-                (sum, it) => sum + (it.text?.length || 0), 0
-              );
+              // 计算这个 item 在 block 内的字符偏移（排除标点）
+              let itemCharOffset = 0;
+              for (let j = 0; j < i; j++) {
+                itemCharOffset += normalizeTextForTiming(block.items[j].text).length;
+              }
+              const itemTextLength = normalizeTextForTiming(item.text).length;
+
+              // 从 blockTimings 中切片出这个 item 的时间
               const itemTimings = blockTimings.slice(
                 itemCharOffset,
-                itemCharOffset + (item.text?.length || 0)
+                itemCharOffset + itemTextLength
               );
 
+              // 获取第一个字符的显示时间，用于控制 li（包括序号）的显示
+              const firstCharTiming = itemTimings[0];
+              const firstCharStartTime = firstCharTiming
+                ? firstCharTiming.startTime
+                : (fallbackStartOffset + itemCharOffset * 0.08);
+              const isItemVisible = currentTime >= firstCharStartTime;
+
               return (
-                <li key={i} style={{ marginBottom: 12 }}>
+                <li
+                  key={i}
+                  style={{
+                    marginBottom: 12,
+                    opacity: isItemVisible ? 1 : 0,
+                    transition: 'opacity 0.05s'
+                  }}
+                >
                   <TypewriterText
                     text={item.text}
                     segments={item.segments}
